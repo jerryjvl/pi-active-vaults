@@ -15,9 +15,9 @@
 //    read back or brought forward;
 //  - a refused or failed change leaves the worktree exactly as it was.
 
-import { existsSync, lstatSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { actorBranch, actorWorktreePath, ensureActorWorktree, heldByAnother, worktreeFile, worktreeLocation } from '../../actors/index.ts';
-import { diffText, draftDiff, isAncestor, isSha, pathHistory, readFileAt, resolveRevision, type Git, type PathVersion } from '../../git/index.ts';
+import { lstatSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { ensureActorWorktree, heldByAnother, worktreeFile, worktreeLocation } from '../../actors/index.ts';
+import { diffText, draftDiff, isAncestor, isSha, pathHistory, readFileAt, type Git, type PathVersion } from '../../git/index.ts';
 import type { AcceptedMain } from '../../integrity/index.ts';
 import type { RegisteredVault } from '../../registry/index.ts';
 import { err, ok, type Result } from '../../result/index.ts';
@@ -25,7 +25,7 @@ import type { OperationContext } from '../context.ts';
 import { vaultRelative } from '../locate.ts';
 import { fromError, invalid, succeeded } from '../messages.ts';
 import type { Operation, OperationOutcome, OperationRequest, ParamSpec } from '../types.ts';
-import { integer, readingFrom, text, theVault, writerOf } from './common.ts';
+import { actorDraft, integer, readingFrom, text, theVault, writerOf } from './common.ts';
 
 const CHANGING = { cli: false, command: false, mcp: true } as const;
 const LOOKING_BACK = { cli: true, command: false, mcp: true, tool: 'codemode' } as const;
@@ -57,23 +57,6 @@ async function draftOf(context: OperationContext, request: OperationRequest): Pr
   if (!accepted.ok) return accepted;
   const worktree = await ensureActorWorktree(context.git, vault, accepted.value, actor.value, context.reads);
   return worktree.ok ? ok({ vault, actor: actor.value, root: worktree.value.path, accepted: accepted.value }) : worktree;
-}
-
-/**
- * What the actor has, to compare against — making nothing, since looking is
- * not changing: its worktree when it has one; else its branch; else nothing
- * yet, which is the accepted main.
- */
-async function draftToCompare(
-  context: OperationContext, vault: RegisteredVault, accepted: AcceptedMain, actor: string,
-): Promise<Result<{ readonly worktree: string } | { readonly commit: string }, Failure>> {
-  if (existsSync(actorWorktreePath(vault, actor))) {
-    const worktree = await ensureActorWorktree(context.git, vault, accepted, actor, context.reads);
-    return worktree.ok ? ok({ worktree: worktree.value.path }) : worktree;
-  }
-  const branch = await resolveRevision(context.git, vault.path, `refs/heads/${actorBranch(actor)}`);
-  if (branch.ok) return ok({ commit: branch.value });
-  return branch.error.reason === 'unknown-revision' ? ok({ commit: accepted.sha }) : branch;
 }
 
 /** The document `path` names in the draft: a file, never a directory or a link (which `worktreeLocation` refuses). */
@@ -341,7 +324,7 @@ export const diffOperation: Operation = {
     { ...PATH, required: false },
     { name: 'from', kind: 'string', description: 'A commit from history (a full SHA) to compare from, instead of the accepted main' },
     { name: 'to', kind: 'string', description: 'A commit from history (a full SHA) to compare to, instead of the actor\'s worktree' },
-    { name: 'actor', kind: 'string', surfaces: ['mcp'], description: 'The actor whose worktree to compare, when no "to" is given' },
+    { name: 'actor', kind: 'string', surfaces: ['mcp'], description: 'The actor whose worktree to compare: needed through MCP unless "to" names a commit' },
   ],
   async run(context, request) {
     const vault = theVault(request);
@@ -368,7 +351,7 @@ export const diffOperation: Operation = {
       }
       const actor = await writerOf(context, vault, request.caller, request.params);
       if (!actor.ok) return fromError(actor.error);
-      const draft = await draftToCompare(context, vault, accepted.value, actor.value);
+      const draft = await actorDraft(context, vault, accepted.value, actor.value);
       if (!draft.ok) return fromError(draft.error);
       patch = 'worktree' in draft.value
         ? await draftDiff(context.git, draft.value.worktree, from, paths)

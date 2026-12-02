@@ -63,8 +63,9 @@ compromised bot can therefore merge only what an owner approved, as approved.
 Without "dismiss stale approvals" it could push something new and merge on an
 old approval: do not allow the bots to merge without it.
 
-`vault propose` says what happens after approval: "The forge merges it once it
-is approved and vault/policy passes", or "Merge it by hand once approved" with
+`vault propose` says what the proposal still waits for, from its merge policy
+(an owner's approval only where the policy needs one), and who merges it then:
+"The forge merges it once an owner approves it", or "Merge it by hand …" with
 why — the forge refused because the account may not merge (add it to the merge
 allowlist), the forge type has no such call yet, or the forge entry sets
 `auto-merge: false`. A refusal is also in `vault daemon status`, and the daemon

@@ -248,11 +248,11 @@ export const proposeOperation: Operation = {
     const judged = await judgeForProposal(context, vault, actor, request.caller.person ?? actor);
     const proposed = await proposeToForge(forgeDeps(context, request.caller.person ?? actor), vault, actor);
     if (!proposed.ok) return fromError(proposed.error);
-    const { pull, opened, policy, merge } = proposed.value;
+    const { pull, opened, policy, merge, unmet } = proposed.value;
     return succeeded([
       ...judged,
       `${opened ? 'Opened' : 'Updated'} pull request #${pull.number} (${pull.url}); vault/policy: ${policy.state}.`,
-      mergeText(merge),
+      mergeText(merge, unmet),
     ].join('\n'), proposed.value);
   },
 };
@@ -326,15 +326,30 @@ async function spawnsOfCommit(context: OperationContext, vault: RegisteredVault,
   return { lines, entries };
 }
 
-/** What happens after approval: the forge merges it, or the owner must — and why. */
-export function mergeText(merge: MergeArrangement): string {
-  if (merge.by === 'forge') return merge.outcome === 'merged' ? 'It was already approved and passing: the forge merged it.' : 'The forge merges it once it is approved and vault/policy passes.';
+/**
+ * What the proposal still waits for — said from its merge policy's unmet
+ * requirements, so "approved" is said only where an owner must approve — and
+ * whether the forge then merges it, or the owner must, and why.
+ */
+export function mergeText(merge: MergeArrangement, unmet: readonly string[]): string {
+  const others = unmet.filter((r) => r !== 'owner');
+  const waits = [
+    ...(unmet.includes('owner') ? ['an owner approves it'] : []),
+    ...(others.length === 0 ? [] : [`its ${others.join(', ')} requirement${others.length === 1 ? ' is' : 's are'} met`]),
+  ].join(' and ');
+  const once = waits === '' ? 'now that its merge policy is met' : `once ${waits}`;
+  if (merge.by === 'forge') {
+    if (merge.outcome === 'merged') return 'Its merge policy was met: the forge merged it.';
+    return waits === ''
+      ? 'Its merge policy is met: the forge merges it as soon as its branch protection allows.'
+      : `The forge merges it ${once}.`;
+  }
   switch (merge.why) {
     case 'unsupported':
-      return 'Merge it by hand once approved: this forge (or its entry, auto-merge: false) does not merge it itself.';
+      return `Merge it by hand ${once}: this forge (or its entry, auto-merge: false) does not merge it itself.`;
     case 'not-allowed':
-      return 'Merge it by hand once approved: the forge refused to schedule the merge, because this account may not merge. Add it to the branch protection\'s merge allowlist (security-setup.md).';
+      return `Merge it by hand ${once}: the forge refused to schedule the merge, because this account may not merge. Add it to the branch protection's merge allowlist (security-setup.md).`;
     case 'failed':
-      return `Merge it by hand once approved: asking the forge to merge it failed (${merge.detail ?? 'unknown'}); the daemon asks again.`;
+      return `Merge it by hand ${once}: asking the forge to merge it failed (${merge.detail ?? 'unknown'}); the daemon asks again.`;
   }
 }
