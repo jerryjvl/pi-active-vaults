@@ -476,6 +476,13 @@ actor through a record of its process, so a
 session that has ended — however it ended — holds nothing, and there is
 nothing to unlock.
 
+**Drafts, then history.** An actor changes documents in its worktree — whole
+(`write`), in part (`edit`), back to an earlier version (`restore`), or by
+removing or moving them — and each change is a draft until a commit puts it in
+the branch's history. From there nothing is lost (principle 20): `history`
+lists a document's versions and shows any of them, `diff` shows what changed
+between two, and `restore` brings one back as a new change.
+
 A **proposal** is an actor's branch ahead of `main`. The vault's root contract
 chooses how proposals are reviewed (`vault.review`):
 

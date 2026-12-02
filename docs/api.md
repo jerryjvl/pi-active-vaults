@@ -21,6 +21,8 @@ CLI's `--json` — for programmatic callers.
 | `vault_search` | `direct` | `query`, `vaults?`, `scope?`, `limit?` | Ranked hits: path, heading, excerpt, freshness |
 | `vault_read` | `direct` | `path`, `range?` | Content, freshness against the accepted `main` |
 | `vault_contract` | `codemode` | `path` | Effective contract with the origin of each key |
+| `vault_history` | `codemode` | `path?`, `limit?`, `at?` | A document's versions on the accepted `main`, or its content at one |
+| `vault_diff` | `codemode` | `path?`, `from?`, `to?` | What changed: by default from the accepted `main` to the session actor's worktree |
 | `vault_commit` | `direct` | `message`, `paths?` | Commit SHA and what it spawned, or the checks that blocked it |
 | `vault_script` | `direct` | `name`, `args?` | Exit status and output of an approved script |
 | `vault_fan_out` | `direct` | `items` (a list, or `scratch:<name>` holding one as a JSON array of strings, or as `{ items, save?, workspace?, expect? }`, which fixes those three), `each`, `gather?`, `mcp?` (MCP servers the item sessions may use), `save?` (`scratch:<name>`), `workspace?` (`true`, or `scratch:<seed>`: a new directory per item it may write in, seeded from `<seed>/<n>/`), `expect?` (file names each item must leave in its workspace), `thinking?` (the items' Pi thinking level) | The gathered result; without `gather`, each item's outcome as JSON, or saved to the scratch file with a summary back; each item's outcome (`done`, `failed`, `skipped`) and, with `workspace`, its directory |

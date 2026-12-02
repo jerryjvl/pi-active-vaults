@@ -32,6 +32,7 @@ const REFUSALS = new Set([
   'unaccepted-change', 'policy-unmet', 'checks-failed', 'not-owner', 'not-reviewed', 'branch-moved', 'actor-busy',
   'raw-address', 'unknown-recipient', 'rate-limited', 'too-large', 'unacknowledged', 'not-main-tip', 'not-permitted',
   'no-person', 'not-a-vault-actor', 'forge-mode', 'not-forge-mode', 'not-pushable', 'shadows-builtin', 'unknown-actor', 'outside-worktree',
+  'no-document', 'text-not-found', 'text-ambiguous', 'not-in-history', 'target-exists',
   'unresolved-conflicts', 'merge-in-progress',
 ]);
 
@@ -99,7 +100,17 @@ export function describeError(error: ErrorValue): string {
     case 'worktree-mismatch':
       return `The actor's worktree directory ${str(e['path'])} holds another branch.`;
     case 'outside-worktree':
-      return `The path ${str(e['path'])} is outside the actor's worktree, or inside its Git internals.`;
+      return `The path ${str(e['path'])} is not one a document can have here: it leaves the actor's worktree, enters its Git internals, passes through a link, or holds a name some platform cannot (control characters, ":", a trailing dot or space, a device name such as CON). Nothing changed.`;
+    case 'no-document':
+      return `There is no document ${str(e['path'])} in the actor's worktree. Nothing changed.`;
+    case 'text-not-found':
+      return `The text to replace was not found in ${str(e['path'])} as it is in the actor's worktree, which holds any uncommitted change and so may differ from what read shows (diff shows how). Nothing changed.`;
+    case 'text-ambiguous':
+      return `The text to replace occurs ${str(e['count'])} times in ${str(e['path'])}; include more of the text around it until it occurs once. Nothing changed.`;
+    case 'not-in-history':
+      return `Commit ${str(e['sha'])} is not in the accepted main's history; use one that history lists.`;
+    case 'target-exists':
+      return `${str(e['path'])} already exists; nothing was moved.`;
     case 'nothing-to-commit':
       return 'There is nothing to commit.';
     case 'dirty-worktree':

@@ -29,16 +29,16 @@ import { DataReader, issuePath, type Issue, type Result } from '../result/index.
 
 /** Every permission, in the order clients are shown the operations. */
 export const PERMISSIONS = [
-  'search', 'read', 'contract', 'jobs', 'status', 'trace',
-  'write', 'commit', 'propose',
+  'search', 'read', 'contract', 'jobs', 'status', 'trace', 'history', 'diff',
+  'write', 'edit', 'restore', 'remove', 'move', 'commit', 'propose',
   'run', 'trigger', 'script', 'notify',
   'review', 'accept', 'reindex',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const PERMISSION_GROUPS: Readonly<Record<string, readonly Permission[]>> = {
-  '@read': ['search', 'read', 'contract', 'jobs', 'status', 'trace'],
-  '@propose': ['write', 'commit', 'propose'],
+  '@read': ['search', 'read', 'contract', 'jobs', 'status', 'trace', 'history', 'diff'],
+  '@propose': ['write', 'edit', 'restore', 'remove', 'move', 'commit', 'propose'],
   '@run': ['run', 'trigger', 'script', 'notify'],
   '@admin': ['review', 'accept', 'reindex'],
 };

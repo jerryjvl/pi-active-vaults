@@ -9,6 +9,7 @@ export {
   commitAsActor,
   ensureActorWorktree,
   worktreeFile,
+  worktreeLocation,
   type ActorCommit,
   type ActorCommitContext,
   type ActorCommitError,

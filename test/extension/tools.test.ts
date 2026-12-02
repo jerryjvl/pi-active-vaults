@@ -26,7 +26,7 @@ test('the tools are the catalogue\'s, as vault_<operation>, plus vault_fan_out, 
     const exposure = Object.fromEntries(vaultTools(pi).map((tool) => [tool.name, tool.exposure]));
     assert.deepEqual(exposure, {
       vault_search: 'direct', vault_read: 'direct', vault_contract: 'codemode', vault_jobs: 'codemode',
-      vault_commit: 'direct', vault_script: 'direct', vault_fan_out: 'direct',
+      vault_history: 'codemode', vault_diff: 'codemode', vault_commit: 'direct', vault_script: 'direct', vault_fan_out: 'direct',
     });
   });
 }, { running: RUNNING }));

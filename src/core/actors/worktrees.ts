@@ -14,7 +14,7 @@
 // pass; then their verdicts are recorded as attestations about it. A commit
 // whose checks cannot run — `main` has an unaccepted change — is not made.
 
-import { existsSync, lstatSync, mkdirSync } from 'node:fs';
+import { lstatSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ensurePrivateDir, landsWithin, realLocation } from '../config/index.ts';
 import type { AttestationError } from '../attestations/index.ts';
@@ -76,20 +76,47 @@ export async function ensureActorWorktree(
   return added.ok ? ok({ path, branch, created: true }) : added;
 }
 
+// Names some platform cannot hold, or would read as another: Windows' device
+// names (with any extension), a name ending in a dot or a space (Windows drops
+// them, so two names would meet), control characters, and `:` (an NTFS
+// alternate stream — or a `<vault-id>:` prefix naming no registered vault).
+const DEVICE_NAME = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
+const UNHOLDABLE = /[\u0000-\u001f\u007f:]/;
+
+function holdable(part: string): boolean {
+  return part !== '..' && part.toLowerCase() !== '.git' && !UNHOLDABLE.test(part) && !/[. ]$/.test(part) && !DEVICE_NAME.test(part);
+}
+
 /**
- * The file `path` names in `root`, when the write stays inside it and out of
- * its Git internals — judged by where it really lands, since a directory on
- * the way may be a link to elsewhere — with its directories made; undefined
- * otherwise, with nothing made.
+ * Where `path` is in the worktree `root`, or undefined when it would leave it,
+ * enter its Git internals, pass through a symbolic link (the last name
+ * included: a link can lead anywhere, and is not itself a document) or name
+ * something a platform cannot hold. Every operation that changes documents
+ * resolves its paths here, and nothing is made: a path that is refused leaves
+ * the worktree exactly as it was.
  */
-export function worktreeFile(root: string, path: string): string | undefined {
+export function worktreeLocation(root: string, path: string): string | undefined {
+  if (/^([\\/]|[A-Za-z]:)/.test(path)) return undefined;
   const parts = path.split(/[\\/]/).filter((p) => p !== '' && p !== '.');
-  if (/^([\\/]|[A-Za-z]:)/.test(path) || parts.includes('..') || parts.length === 0 || parts[0]?.toLowerCase() === '.git') return undefined;
+  if (parts.length === 0 || !parts.every(holdable)) return undefined;
+  let at = root;
+  for (const part of parts) {
+    at = join(at, part);
+    const stat = lstatSync(at, { throwIfNoEntry: false });
+    if (stat === undefined) break;
+    if (stat.isSymbolicLink()) return undefined;
+  }
   const target = join(root, ...parts);
+  // Judged by where it really lands, should the worktree itself sit behind a link.
   const landed = landsWithin(root, dirname(target));
   if (landed === undefined || landed.split('/')[0]?.toLowerCase() === '.git') return undefined;
-  if (existsSync(target) && lstatSync(target).isSymbolicLink()) return undefined;
-  mkdirSync(dirname(target), { recursive: true });
+  return target;
+}
+
+/** As `worktreeLocation`, with the directories it needs made: where a document is written. */
+export function worktreeFile(root: string, path: string): string | undefined {
+  const target = worktreeLocation(root, path);
+  if (target !== undefined) mkdirSync(dirname(target), { recursive: true });
   return target;
 }
 

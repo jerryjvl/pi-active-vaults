@@ -30,10 +30,14 @@ const profile = (fields: Record<string, unknown>) => ({ profiles: [{ name: 'p', 
 const sorted = (set: ReadonlySet<Permission>): Permission[] => [...set].sort();
 
 test('the permissions are the documented operations, and the groups expand to the documented sets', () => {
-  assert.deepEqual([...PERMISSIONS], ['search', 'read', 'contract', 'jobs', 'status', 'trace', 'write', 'commit', 'propose', 'run', 'trigger', 'script', 'notify', 'review', 'accept', 'reindex']);
+  assert.deepEqual([...PERMISSIONS], [
+    'search', 'read', 'contract', 'jobs', 'status', 'trace', 'history', 'diff',
+    'write', 'edit', 'restore', 'remove', 'move', 'commit', 'propose',
+    'run', 'trigger', 'script', 'notify', 'review', 'accept', 'reindex',
+  ]);
   assert.deepEqual(PERMISSION_GROUPS, {
-    '@read': ['search', 'read', 'contract', 'jobs', 'status', 'trace'],
-    '@propose': ['write', 'commit', 'propose'],
+    '@read': ['search', 'read', 'contract', 'jobs', 'status', 'trace', 'history', 'diff'],
+    '@propose': ['write', 'edit', 'restore', 'remove', 'move', 'commit', 'propose'],
     '@run': ['run', 'trigger', 'script', 'notify'],
     '@admin': ['review', 'accept', 'reindex'],
   });
@@ -50,7 +54,7 @@ test('with no mcp section, or a profile with no permissions, nothing is permitte
 test('the base set applies to every vault; groups and names mix; no permission implies another', () => {
   const p = parsed(profile({ permissions: ['@read', 'commit', 'accept'], owner: 'alice' })).profiles[0];
   assert.ok(p !== undefined);
-  assert.deepEqual(sorted(effectivePermissions(p, 'home')), ['accept', 'commit', 'contract', 'jobs', 'read', 'search', 'status', 'trace']);
+  assert.deepEqual(sorted(effectivePermissions(p, 'home')), ['accept', 'commit', 'contract', 'diff', 'history', 'jobs', 'read', 'search', 'status', 'trace']);
   assert.equal(mayCall(p, 'review', 'home'), false, 'accept does not imply review');
   assert.equal(mayCall(p, 'write', 'home'), false, 'commit does not imply write');
   assert.equal(mayCall(p, 'propose', 'home'), false);
@@ -64,7 +68,7 @@ test('a vault\'s entry replaces the base set with a plain list, or edits it with
   })).profiles[0];
   assert.ok(p !== undefined);
   assert.deepEqual(sorted(effectivePermissions(p, 'private')), [], 'nothing at all for this vault');
-  assert.deepEqual(sorted(effectivePermissions(p, 'home')), ['commit', 'contract', 'jobs', 'read', 'review', 'search', 'status', 'trace', 'write']);
+  assert.deepEqual(sorted(effectivePermissions(p, 'home')), ['commit', 'contract', 'diff', 'edit', 'history', 'jobs', 'move', 'read', 'remove', 'restore', 'review', 'search', 'status', 'trace', 'write']);
   assert.deepEqual(sorted(effectivePermissions(p, 'work')), ['read', 'search']);
   const groups = parsed(profile({ permissions: ['@read'], vaults: { home: ['+@run', '-@read', '+read'] } })).profiles[0];
   assert.ok(groups !== undefined);

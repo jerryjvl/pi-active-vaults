@@ -15,7 +15,7 @@ import { RUNNING } from '../support/session.ts';
 
 const posixOnly = { skip: process.platform === 'win32' ? 'the daemon\'s Unix domain socket in tests' : false };
 const TOKEN = 'reader-secret';
-const READ_TOOLS = ['vault_contract', 'vault_jobs', 'vault_read', 'vault_search', 'vault_status', 'vault_trace'];
+const READ_TOOLS = ['vault_contract', 'vault_diff', 'vault_history', 'vault_jobs', 'vault_read', 'vault_search', 'vault_status', 'vault_trace'];
 
 type ToolResult = { content: { text: string }[]; isError: boolean };
 const call = (id: number, name: string, args: Record<string, unknown> = {}) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
