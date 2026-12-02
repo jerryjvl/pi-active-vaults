@@ -151,18 +151,84 @@ export async function changedPaths(git: Git, repo: string, from: string | null, 
   return ok(changes);
 }
 
+/** How every patch is made: renames found, plain prefixes, and no external program or filter run. */
+export const DIFF_FLAGS = ['--no-ext-diff', '--no-textconv', '--no-color', '-M', '--src-prefix=a/', '--dst-prefix=b/'] as const;
+
+/** One commit in a document's history (or the repository's), and what it did to the document. */
+export interface PathVersion {
+  readonly sha: Sha;
+  readonly date: Date;
+  readonly author: string;
+  readonly subject: string;
+  /** With a path: what this commit did to the document, and its name then. */
+  readonly change?: FileChange['change'];
+  readonly path?: string;
+  readonly oldPath?: string;
+}
+
+const STATUS_LETTERS: Readonly<Record<string, FileChange['change']>> = { ...STATUS, R: 'renamed', C: 'created' };
+
 /**
- * The patch between two revisions, for people to review. External diff
- * programs and text conversion filters from configuration or attributes are
- * switched off: reviewing a change must not run anything.
+ * The commits reachable from `revision` that changed `path` — following it
+ * back through renames — or any file when no path is given; newest first, at
+ * most `limit`. Each carries what it did to the document and the document's
+ * name in it, so an earlier version can be read under the name it had.
  */
-export async function diffText(git: Git, repo: string, from: string | null, to: string): Promise<Result<string, GitError>> {
+export async function pathHistory(
+  git: Git, repo: string, revision: string, path: string | undefined, limit: number,
+): Promise<Result<PathVersion[], GitError>> {
+  const rev = checkRevision(revision);
+  if (!rev.ok) return rev;
+  if (path !== undefined) {
+    const checked = checkTreePath(path);
+    if (!checked.ok) return checked;
+  }
+  const count = Math.max(1, Math.floor(limit));
+  // NUL-separated fields; with a path, each commit's are followed by "\n<status>",
+  // its name(s), each NUL-terminated (a rename names both).
+  const args = [
+    'log', '-z', '--no-show-signature', '--encoding=UTF-8', '--format=%H%x00%aI%x00%an%x00%s', `--max-count=${count}`,
+    ...(path === undefined ? [] : ['--follow', '--name-status', '-M']), rev.value, '--', ...(path === undefined ? [] : [path]),
+  ];
+  const ran = await runChecked(git, args, { cwd: repo });
+  if (!ran.ok) return ran;
+  const tokens = ran.value.stdout.toString('utf8').split('\0');
+  const versions: PathVersion[] = [];
+  for (let i = 0; i + 4 <= tokens.length; ) {
+    const [sha = '', date = '', author = '', subject = ''] = tokens.slice(i, i + 4);
+    i += 4;
+    const status = tokens[i]?.startsWith('\n') === true ? tokens[i++]?.trim() ?? '' : '';
+    if (sha.trim() === '') break;
+    const base = { sha, date: new Date(date), author, subject };
+    if (status === '') {
+      versions.push(base);
+      continue;
+    }
+    const change = STATUS_LETTERS[status[0] ?? ''] ?? 'modified';
+    if (status.startsWith('R') || status.startsWith('C')) {
+      const oldPath = tokens[i++] ?? '';
+      versions.push({ ...base, change, path: tokens[i++] ?? '', ...(status.startsWith('R') ? { oldPath } : {}) });
+    } else {
+      versions.push({ ...base, change, path: tokens[i++] ?? '' });
+    }
+  }
+  return ok(versions);
+}
+
+/**
+ * The patch between two revisions (or trees), for people and models to read,
+ * limited to `paths` when given. External diff programs and text conversion
+ * filters from configuration or attributes are switched off: reading a change
+ * must not run anything.
+ */
+export async function diffText(git: Git, repo: string, from: string | null, to: string, paths: readonly string[] = []): Promise<Result<string, GitError>> {
+  for (const path of paths) {
+    const checked = checkTreePath(path);
+    if (!checked.ok) return checked;
+  }
   const ends = await diffEnds(git, repo, from, to);
   if (!ends.ok) return ends;
-  const args = [
-    'diff', '--no-ext-diff', '--no-textconv', '--no-color', '-M', '--src-prefix=a/', '--dst-prefix=b/',
-    ends.value.from, ends.value.to, '--',
-  ];
+  const args = ['diff', ...DIFF_FLAGS, ends.value.from, ends.value.to, '--', ...paths];
   const ran = await runChecked(git, args, { cwd: repo });
   return ran.ok ? ok(ran.value.stdout.toString('utf8')) : ran;
 }
@@ -266,7 +332,7 @@ export async function listFiles(git: Git, repo: string, revision: string): Promi
   return entries.ok ? ok(entries.value.map((e) => e.path)) : entries;
 }
 
-const MISSING_PATH = /Not a valid object name|bad file|does not exist in/i;
+const MISSING_PATH = /Not a valid object name|bad file|does not exist in|exists on disk, but not in/i;
 
 /** A file's bytes as committed in `revision`. */
 export async function readFileAt(git: Git, repo: string, revision: string, path: string): Promise<Result<Buffer, GitError>> {
