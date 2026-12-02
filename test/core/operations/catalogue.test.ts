@@ -17,7 +17,7 @@ test('every operation is named once; those offered over MCP are exactly the perm
 
 test('the Pi tools are the documented ones, with their exposure; nothing that judges or approves is a tool', () => {
   const tools = Object.fromEntries(CATALOGUE.filter((o) => o.surfaces.tool !== undefined).map((o) => [`vault_${o.name}`, o.surfaces.tool]));
-  assert.deepEqual(tools, { vault_search: 'direct', vault_read: 'direct', vault_contract: 'codemode', vault_jobs: 'codemode', vault_commit: 'direct', vault_script: 'direct' });
+  assert.deepEqual(tools, { vault_search: 'direct', vault_read: 'direct', vault_contract: 'codemode', vault_jobs: 'codemode', vault_history: 'codemode', vault_diff: 'codemode', vault_commit: 'direct', vault_script: 'direct' });
   for (const name of ['accept', 'review', 'adopt', 'judge']) assert.equal(operationNamed(name)?.surfaces.tool, undefined, name);
 });
 

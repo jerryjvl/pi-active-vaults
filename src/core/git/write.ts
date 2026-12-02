@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { err, ok, type Result } from '../result/index.ts';
 import { failure, runChecked, runForSuccess, runForText, runGit, type Git, type GitError } from './exec.ts';
-import type { Trailer } from './history.ts';
+import { DIFF_FLAGS, type Trailer } from './history.ts';
 import { isAncestor, resolveRevision, updateRef, type Sha } from './refs.ts';
 import { checkIdentity, checkSha, checkTreePath, checkTrailer } from './validate.ts';
 
@@ -130,6 +130,38 @@ async function withScratchIndex<T>(work: (env: Record<string, string>) => Promis
   }
 }
 
+/** Starts a private index from the repository's own, so staging there begins where `git add` would. */
+async function startFromOwnIndex(git: Git, repo: string, index: Record<string, string>): Promise<Result<void, GitError>> {
+  const own = await runForText(git, ['rev-parse', '--git-path', 'index'], { cwd: repo });
+  if (!own.ok) return own;
+  const ownIndex = resolve(repo, own.value);
+  if (existsSync(ownIndex)) copyFileSync(ownIndex, index['GIT_INDEX_FILE'] ?? '');
+  return ok(undefined);
+}
+
+/**
+ * The patch from commit `from` to the working tree as it is now — new files
+ * included, ignored ones aside — limited to `paths` when given. The tree is
+ * staged in a private index, so the repository's own index, its branches and
+ * its history are untouched.
+ */
+export async function draftDiff(git: Git, repo: string, from: Sha, paths: readonly string[] = []): Promise<Result<string, GitError>> {
+  const sha = checkSha(from);
+  if (!sha.ok) return sha;
+  for (const path of paths) {
+    const checked = checkTreePath(path);
+    if (!checked.ok) return checked;
+  }
+  return withScratchIndex(async (index) => {
+    const started = await startFromOwnIndex(git, repo, index);
+    if (!started.ok) return started;
+    const staged = await runForSuccess(git, ['add', '--all', '--', '.'], { cwd: repo, env: index });
+    if (!staged.ok) return staged;
+    const ran = await runChecked(git, ['diff', '--cached', ...DIFF_FLAGS, sha.value, '--', ...paths], { cwd: repo, env: index });
+    return ran.ok ? ok(ran.value.stdout.toString('utf8')) : ran;
+  });
+}
+
 /**
  * Makes the commit `git commit` would make in `repo` — the same staging,
  * trailers, identity and time — without moving its branch, HEAD or index:
@@ -161,10 +193,8 @@ export async function prepareCommit(git: Git, repo: string, options: CommitOptio
 
   const tree = await withScratchIndex(async (index) => {
     if (stage === 'all') {
-      const own = await runForText(git, ['rev-parse', '--git-path', 'index'], { cwd: repo });
-      if (!own.ok) return own;
-      const ownIndex = resolve(repo, own.value);
-      if (existsSync(ownIndex)) copyFileSync(ownIndex, index['GIT_INDEX_FILE'] ?? '');
+      const started = await startFromOwnIndex(git, repo, index);
+      if (!started.ok) return started;
     } else if (parent !== null) {
       const read = await runForSuccess(git, ['read-tree', parent], { cwd: repo, env: index });
       if (!read.ok) return read;

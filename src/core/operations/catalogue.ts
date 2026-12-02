@@ -14,7 +14,8 @@
 
 import { VAULT_ID } from '../config/index.ts';
 import type { Installation } from './installation.ts';
-import { acceptOperation, commitOperation, proposeOperation, reviewOperation, statusOperation, syncOperation, writeOperation } from './ops/proposals.ts';
+import { acceptOperation, commitOperation, proposeOperation, reviewOperation, statusOperation, syncOperation } from './ops/proposals.ts';
+import { diffOperation, editOperation, historyOperation, moveOperation, removeOperation, restoreOperation, writeOperation } from './ops/documents.ts';
 import { contractOperation, readOperation, reindexOperation, searchOperation } from './ops/knowledge.ts';
 import { doctorOperation } from './ops/doctor.ts';
 import { addOperation, initOperation, listOperation, templateShowOperation, whoamiOperation, workspaceOperation } from './ops/installation.ts';
@@ -26,8 +27,8 @@ import { splitVaultPath, vaultRelative, type Location } from './locate.ts';
 import type { Operation, OperationOutcome, OperationRequest, ParamSpec, ParamSurface } from './types.ts';
 
 export const CATALOGUE: readonly Operation[] = [
-  searchOperation, readOperation, contractOperation, jobsOperation, statusOperation, traceOperation,
-  writeOperation, commitOperation, proposeOperation,
+  searchOperation, readOperation, contractOperation, jobsOperation, statusOperation, traceOperation, historyOperation, diffOperation,
+  writeOperation, editOperation, restoreOperation, removeOperation, moveOperation, commitOperation, proposeOperation,
   runJobOperation, triggerOperation, scriptOperation, notifyOperation,
   reviewOperation, acceptOperation, reindexOperation,
   syncOperation,

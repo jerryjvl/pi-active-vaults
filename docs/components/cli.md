@@ -66,6 +66,8 @@ who may run a command, what its output means, or who does the next step.
 | `vault search <query>` | Search registered vaults (`--vault`, `--scope <glob>`) |
 | `vault read <path>` | Print a document, with freshness against the accepted `main` |
 | `vault contract <path>` | Effective contract for a path, with the origin of each key |
+| `vault history [path] [--limit <n>] [--at <commit>]` | The commits on the accepted `main` that changed a document (or any), newest first, following renames: commit, date, actor and message (`--limit`, default 10, at most 50). With `--at`, the document as it was at that commit, which must be one of them |
+| `vault diff [path] [--from <commit>] [--to <commit>]` | What changed, as a unified diff: by default from the accepted `main` to the current actor's worktree, its draft included; `--from` and `--to` take commits from `history` instead. Long diffs are cut, with a note saying so |
 | `vault reindex [vault]` | Bring the search index up to the accepted `main` now (the daemon also does so on its next tick after `main` moves). An update that runs longer than a few seconds says how far it has got on standard error — documents read, then chunks embedded — every few seconds and at the end of each phase |
 
 ### Proposals

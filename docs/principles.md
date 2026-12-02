@@ -89,3 +89,11 @@ with one needs the principle changed first, deliberately.
 19. **Portable.** Linux, macOS and Windows are equally supported. Paths,
     services, sockets and script execution use each platform's own
     conventions.
+
+## Change
+
+20. **No regrets.** History only moves forward. An edit, a restore, a removal
+    or a move is a new version on top of the last, and every committed version
+    can be seen again and brought back; no operation discards one. Until it is
+    committed, a change is a draft in the actor's worktree, which later changes
+    may replace. Only an owner removes history, by hand, outside the package.

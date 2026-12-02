@@ -1,12 +1,10 @@
-// Proposal operations: status, review, accept (and adopt), sync, propose,
-// commit and write. Owner acts — review, accept, adopt — are the caller's
-// person's: the installation's person on the CLI, a profile's owner on MCP;
-// writes are made as the caller's actor, never while another session holds
-// it.
+// Proposal operations: status, review, accept (and adopt), sync, propose and
+// commit. Owner acts — review, accept, adopt — are the caller's person's: the
+// installation's person on the CLI, a profile's owner on MCP; commits are made
+// as the caller's actor. Changing documents is in documents.ts.
 
-import { writeFileSync } from 'node:fs';
 import {
-  accept, adopt, adoptionDelta, commitAsActor, conflictNotice, uncommittedNotice, ensureActorWorktree, heldByAnother, worktreeFile, listActorHolds, readProposal, review, syncActorBranch,
+  accept, adopt, adoptionDelta, commitAsActor, conflictNotice, uncommittedNotice, ensureActorWorktree, listActorHolds, readProposal, review, syncActorBranch,
   type AdoptionDelta, type Review,
 } from '../../actors/index.ts';
 import { backupVault } from '../../backup/index.ts';
@@ -20,7 +18,6 @@ import { listSpawns, vaultJobs, type SpawnEntry } from '../../queue/index.ts';
 import { writersOf, type RegisteredVault } from '../../registry/index.ts';
 import { newTraceId, recordRun } from '../../traces/index.ts';
 import { packageIdentity, type OperationContext } from '../context.ts';
-import { vaultRelative } from '../locate.ts';
 import { failed, fromError, invalid, refused, succeeded } from '../messages.ts';
 import type { Operation } from '../types.ts';
 import { jobsWithoutModel, unavailableText } from '../models.ts';
@@ -328,36 +325,6 @@ async function spawnsOfCommit(context: OperationContext, vault: RegisteredVault,
   }
   return { lines, entries };
 }
-
-export const writeOperation: Operation = {
-  name: 'write',
-  summary: 'Write a document in the actor\'s worktree',
-  vault: 'one',
-  surfaces: { cli: false, command: false, mcp: true },
-  params: [
-    { name: 'path', kind: 'string', required: true, vaultPath: true, description: 'The document, as <vault-id>:<path>' },
-    { name: 'content', kind: 'string', required: true, description: 'Its whole new content' },
-    { name: 'actor', kind: 'string', surfaces: ['mcp'], required: ['mcp'], description: 'The actor to write as: one of the vault\'s actors' },
-  ],
-  async run(context, request) {
-    const vault = theVault(request);
-    const actor = await writerOf(context, vault, request.caller, request.params);
-    if (!actor.ok) return fromError(actor.error);
-    const hold = await heldByAnother(context.state, context.alive, vault.id, actor.value, request.caller.holder);
-    if (hold !== undefined) return fromError({ reason: 'actor-busy', hold });
-    const accepted = readingFrom(context, vault);
-    if (!accepted.ok) return fromError(accepted.error);
-    const worktree = await ensureActorWorktree(context.git, vault, accepted.value, actor.value, context.reads);
-    if (!worktree.ok) return fromError(worktree.error);
-    const path = text(request.params, 'path') ?? '';
-    const target = worktreeFile(worktree.value.path, path);
-    if (target === undefined) return fromError({ reason: 'outside-worktree', path });
-    const content = text(request.params, 'content') ?? '';
-    writeFileSync(target, content);
-    return succeeded(`Wrote ${vault.id}:${vaultRelative(path) ?? path} in actor/${actor.value}'s worktree; commit it to propose it.`, { vault: vault.id, path: vaultRelative(path), actor: actor.value, bytes: Buffer.byteLength(content) });
-  },
-};
-
 
 /** What happens after approval: the forge merges it, or the owner must — and why. */
 export function mergeText(merge: MergeArrangement): string {

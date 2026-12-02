@@ -22,8 +22,8 @@ set — no permission implies another.
 
 | Operation | Does |
 |---|---|
-| `search`, `read`, `contract`, `jobs`, `status`, `trace` | Read vault content and state |
-| `write`, `commit`, `propose` | Change documents in an actor worktree; commit; push a proposal (`forge` mode) |
+| `search`, `read`, `contract`, `jobs`, `status`, `trace`, `history`, `diff` | Read vault content, state and history |
+| `write`, `edit`, `restore`, `remove`, `move`, `commit`, `propose` | Change documents in an actor worktree ([below](#changing-documents)); commit; push a proposal (`forge` mode) |
 | `run`, `trigger`, `script`, `notify` | Run a job; emit an external event; run a script; send a notification |
 | `review`, `accept`, `reindex` | Review proposals; accept as an owner; rebuild the index |
 
@@ -92,6 +92,25 @@ profiles that share a token are separated only as far as their clients choose
 honestly. That keeps a well-meaning client's sessions apart; a client that must
 not reach another's profile gets a token of its own.
 
+## Changing documents
+
+These change the actor's worktree only. Each change is a draft until
+`commit`, and every committed version stays in the history, where `history`
+and `diff` show it and `restore` brings it back (principle 20).
+
+| Operation | Does |
+|---|---|
+| `write` | Writes a whole document, new or replacing |
+| `edit` | Replaces `oldText` with `newText`. `oldText` must occur exactly once in the worktree's copy, which holds any draft and so may differ from what `read` shows; otherwise nothing changes and the reply says whether it was missing or how often it occurs. The reply shows the changed lines |
+| `restore` | Puts back a document as it was at a commit (`at`) from its `history`; one that did not exist then is removed |
+| `remove` | Removes a document |
+| `move` | Moves a document to a new path (`to`), never over an existing one |
+
+A path that leads out of the worktree, into its Git internals or through a
+symbolic link, or that a platform could not hold (control characters, `:`, a
+name ending in a dot or a space, `CON` and the other device names), is refused
+and nothing changes.
+
 ## Rules
 
 - **A token for every HTTP profile.** Each profile served on an address and
@@ -105,9 +124,10 @@ not reach another's profile gets a token of its own.
 - **Accept needs an owner.** `accept` works only on a profile that declares an
   `owner`, and the approval attestation records both the owner and the profile.
   Reviews through a profile are its owner's too.
-- **Writes name their actor.** `write` and `commit` require the actor to write
-  as — one of the vault's `actors`, never an owner, not even the profile's —
-  and are refused while another session holds it.
+- **Writes name their actor.** Every operation that changes documents, and
+  `commit`, requires the actor to write as — one of the vault's `actors`, never
+  an owner, not even the profile's — and is refused while another session holds
+  it. `diff` takes it too, to compare that actor's worktree.
 - **MCP commits are tainted.** Every commit made through MCP carries
   `Vault-Tainted`: the package cannot know what the client read, so it fails
   closed, as unknown tools do in a Pi session.
