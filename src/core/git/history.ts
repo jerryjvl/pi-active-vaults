@@ -187,7 +187,7 @@ export async function pathHistory(
   // NUL-separated fields; with a path, each commit's are followed by "\n<status>",
   // its name(s), each NUL-terminated (a rename names both).
   const args = [
-    'log', '-z', '--no-show-signature', '--encoding=UTF-8', '--format=%H%x00%aI%x00%an%x00%s', `--max-count=${count}`,
+    'log', '--topo-order', '-z', '--no-show-signature', '--encoding=UTF-8', '--format=%H%x00%aI%x00%an%x00%s', `--max-count=${count}`,
     ...(path === undefined ? [] : ['--follow', '--name-status', '-M']), rev.value, '--', ...(path === undefined ? [] : [path]),
   ];
   const ran = await runChecked(git, args, { cwd: repo });

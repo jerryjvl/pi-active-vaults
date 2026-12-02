@@ -1,14 +1,18 @@
 // Knowledge operations: search, read, contract, reindex. Reading continues
 // while `main` has an unaccepted change, from the recorded accepted `main`;
-// rebuilding the index is a propagating action and is refused then.
+// rebuilding the index is a propagating action and is refused then. A read
+// may instead name an actor, to see the copy its changes apply to.
 
-import { acceptedContract, mainTip } from '../../integrity/index.ts';
+import { lstatSync, readFileSync } from 'node:fs';
+import { worktreeLocation } from '../../actors/index.ts';
+import { acceptedContract, mainTip, type AcceptedMain } from '../../integrity/index.ts';
 import { readTextAt } from '../../git/index.ts';
 import type { Clock } from '../../clock/index.ts';
 import { search, updateIndex, type IndexProgress, type IndexReport, type SearchNote } from '../../search/index.ts';
 import { fromError, invalid, succeeded } from '../messages.ts';
-import type { Operation, OperationStatus } from '../types.ts';
-import { integer, lineRange, readingFrom, searchContext, text, theVault } from './common.ts';
+import type { OperationContext } from '../context.ts';
+import type { Operation, OperationOutcome, OperationRequest, OperationStatus } from '../types.ts';
+import { actorDraft, integer, lineRange, readingFrom, searchContext, text, theVault, writerOf } from './common.ts';
 
 const READING = { cli: true, command: false, mcp: true } as const;
 
@@ -54,6 +58,32 @@ export const searchOperation: Operation = {
   },
 };
 
+/**
+ * A document as an actor has it: in its worktree (draft and unmerged commits
+ * included), else on its branch, else on the accepted main. The path is
+ * resolved as every change resolves it, so a read never leaves the worktree.
+ */
+async function readDraft(context: OperationContext, request: OperationRequest, accepted: AcceptedMain, path: string): Promise<OperationOutcome> {
+  const vault = theVault(request);
+  const actor = await writerOf(context, vault, request.caller, request.params);
+  if (!actor.ok) return fromError(actor.error);
+  const draft = await actorDraft(context, vault, accepted, actor.value);
+  if (!draft.ok) return fromError(draft.error);
+  let content: string | undefined;
+  if ('worktree' in draft.value) {
+    const target = worktreeLocation(draft.value.worktree, path);
+    if (target === undefined) return fromError({ reason: 'outside-worktree', path });
+    content = lstatSync(target, { throwIfNoEntry: false })?.isFile() === true ? readFileSync(target, 'utf8') : undefined;
+  } else {
+    const read = await readTextAt(context.git, vault.path, draft.value.commit, path);
+    if (!read.ok) return fromError(read.error);
+    content = read.value;
+  }
+  if (content === undefined) return fromError({ reason: 'not-found', path: `${vault.id}:${path} in actor/${actor.value}'s worktree` });
+  const shown = lineRange(content, text(request.params, 'range'));
+  return succeeded(`${shown}\n\n[${vault.id}:${path} as in actor/${actor.value}'s worktree, with anything not yet merged]`, { vault: vault.id, path, actor: actor.value, content: shown });
+}
+
 export const readOperation: Operation = {
   name: 'read',
   summary: 'Read a document as on the accepted main, with whether main has changed it since',
@@ -62,12 +92,14 @@ export const readOperation: Operation = {
   params: [
     { name: 'path', kind: 'string', required: true, positional: true, vaultPath: true, description: 'The document, as <vault-id>:<path>' },
     { name: 'range', kind: 'string', description: 'Lines to read, as start-end (1-based)' },
+    { name: 'actor', kind: 'string', surfaces: ['cli', 'mcp'], description: 'Read the document as it is in this actor\'s worktree — the copy its changes apply to, with anything not yet merged — instead of the accepted main' },
   ],
   async run(context, request) {
     const vault = theVault(request);
     const path = text(request.params, 'path') ?? '';
     const accepted = readingFrom(context, vault);
     if (!accepted.ok) return fromError(accepted.error);
+    if (text(request.params, 'actor') !== undefined) return readDraft(context, request, accepted.value, path);
     const content = await readTextAt(context.git, vault.path, accepted.value.sha, path);
     if (!content.ok) return fromError(content.error);
     if (content.value === undefined) return fromError({ reason: 'not-found', path: `${vault.id}:${path}` });

@@ -101,7 +101,7 @@ and `diff` show it and `restore` brings it back (principle 20).
 | Operation | Does |
 |---|---|
 | `write` | Writes a whole document, new or replacing |
-| `edit` | Replaces `oldText` with `newText`. `oldText` must occur exactly once in the worktree's copy, which holds any draft and so may differ from what `read` shows; otherwise nothing changes and the reply says whether it was missing or how often it occurs. The reply shows the changed lines |
+| `edit` | Replaces `oldText` with `newText`. `oldText` must occur exactly once in the worktree's copy, which holds anything not yet merged — `read` with the `actor` shows it; otherwise nothing changes and the reply says whether it was missing or how often it occurs. The reply shows the changed lines |
 | `restore` | Puts back a document as it was at a commit (`at`) from its `history`; one that did not exist then is removed |
 | `remove` | Removes a document |
 | `move` | Moves a document to a new path (`to`), never over an existing one |
@@ -127,7 +127,7 @@ and nothing changes.
 - **Writes name their actor.** Every operation that changes documents, and
   `commit`, requires the actor to write as — one of the vault's `actors`, never
   an owner, not even the profile's — and is refused while another session holds
-  it. `diff` takes it too, to compare that actor's worktree.
+  it. `read` and `diff` take it too, to look at that actor's worktree.
 - **MCP commits are tainted.** Every commit made through MCP carries
   `Vault-Tainted`: the package cannot know what the client read, so it fails
   closed, as unknown tools do in a Pi session.

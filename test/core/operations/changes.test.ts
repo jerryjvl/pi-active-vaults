@@ -51,7 +51,7 @@ test('edit changes nothing when the passage is missing or occurs more than once,
   const missing = await t.run('edit', { path: 'notes/a.md', oldText: 'green', newText: 'x', ...AS }, MCP);
   assert.equal(missing.status, 'refused');
   assert.match(missing.text, /not found/i);
-  assert.match(missing.text, /vault_diff|diff/);
+  assert.match(missing.text, /read it with the actor/);
   const twice = await t.run('edit', { path: 'notes/a.md', oldText: 'red', newText: 'x', ...AS }, MCP);
   assert.equal(twice.status, 'refused');
   assert.match(twice.text, /2 times/);
@@ -231,4 +231,31 @@ test('no regrets: after edits, a removal and a move are committed, every committ
   const restored = await t.run('restore', { path: 'notes/a.md', at: first, ...AS }, MCP);
   assert.equal(restored.status, 'ok', restored.text);
   assert.equal(draft(t, 'notes/a.md'), 'version one\n');
+}));
+
+test('read with an actor shows its own copy: a draft, or a commit not yet merged, which read alone does not', withInstallation(async (t) => {
+  onMain(t, { 'a.md': 'merged\n' }, 'Start a');
+  await t.run('write', { path: 'new.md', content: 'committed, not merged\n', ...AS }, MCP);
+  assert.equal((await t.run('commit', { message: 'New', ...AS }, MCP)).status, 'ok');
+  await t.run('edit', { path: 'a.md', oldText: 'merged', newText: 'draft', ...AS }, MCP);
+
+  assert.equal((await t.run('read', { path: 'new.md' }, MCP)).status, 'failed', 'not on the accepted main');
+  const committed = await t.run('read', { path: 'new.md', ...AS }, MCP);
+  assert.equal(committed.status, 'ok', committed.text);
+  assert.match(committed.text, /^committed, not merged\n/);
+  assert.match(committed.text, /as in actor\/gardener's worktree/);
+  assert.match((await t.run('read', { path: 'a.md', ...AS }, MCP)).text, /^draft\n/);
+  assert.match((await t.run('read', { path: 'a.md' }, MCP)).text, /^merged\n/);
+
+  for (const path of ['../outside.md', '.git/config', 'other:a.md']) {
+    assert.equal((await t.run('read', { path, ...AS }, MCP)).status, 'refused', path);
+  }
+}));
+
+test('read with an actor that has no worktree yet reads the accepted main, and makes nothing', withInstallation(async (t) => {
+  onMain(t, { 'a.md': 'merged\n' }, 'Start a');
+  const read = await t.run('read', { path: 'a.md', ...AS }, MCP);
+  assert.match(read.text, /^merged\n/);
+  assert.equal(existsSync(worktree(t)), false);
+  assert.equal(t.repo.git('branch', '--list', 'actor/gardener'), '');
 }));

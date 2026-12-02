@@ -104,7 +104,7 @@ export function describeError(error: ErrorValue): string {
     case 'no-document':
       return `There is no document ${str(e['path'])} in the actor's worktree. Nothing changed.`;
     case 'text-not-found':
-      return `The text to replace was not found in ${str(e['path'])} as it is in the actor's worktree, which holds any uncommitted change and so may differ from what read shows (diff shows how). Nothing changed.`;
+      return `The text to replace was not found in ${str(e['path'])} as it is in the actor's worktree, which holds anything not yet merged and so may differ from what read shows: read it with the actor to see that copy. Nothing changed.`;
     case 'text-ambiguous':
       return `The text to replace occurs ${str(e['count'])} times in ${str(e['path'])}; include more of the text around it until it occurs once. Nothing changed.`;
     case 'not-in-history':

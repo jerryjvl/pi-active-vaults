@@ -3,7 +3,9 @@
 // works from, the actor a writing one writes as, and the dependency bundles
 // the lower modules take, and where the installation person works.
 
-import { actorWorktreePath, type ActorCommitContext } from '../../actors/index.ts';
+import { existsSync } from 'node:fs';
+import { actorBranch, actorWorktreePath, ensureActorWorktree, type ActorCommitContext, type WorktreeError } from '../../actors/index.ts';
+import { resolveRevision, type GitError } from '../../git/index.ts';
 import type { ForgeDeps } from '../../forge/index.ts';
 import { MAIN_BRANCH, acceptedIdentity, acceptedMain, type AcceptedMain } from '../../integrity/index.ts';
 import { judgeProposal } from '../../judgements/index.ts';
@@ -56,6 +58,24 @@ export function identityOf(context: OperationContext, vault: RegisteredVault): P
   return accepted === undefined
     ? readVaultIdentity(context.git, vault.path, `refs/heads/${MAIN_BRANCH}`)
     : acceptedIdentity(context.reads, context.git, vault.path, accepted);
+}
+
+/**
+ * An actor's own copy of the vault, to read or compare against — making
+ * nothing, since looking is not changing: its worktree when it has one (its
+ * draft and unmerged commits); else its branch; else, with nothing written
+ * yet, the accepted main.
+ */
+export async function actorDraft(
+  context: OperationContext, vault: RegisteredVault, accepted: AcceptedMain, actor: string,
+): Promise<Result<{ readonly worktree: string } | { readonly commit: string }, WorktreeError | GitError>> {
+  if (existsSync(actorWorktreePath(vault, actor))) {
+    const worktree = await ensureActorWorktree(context.git, vault, accepted, actor, context.reads);
+    return worktree.ok ? ok({ worktree: worktree.value.path }) : worktree;
+  }
+  const branch = await resolveRevision(context.git, vault.path, `refs/heads/${actorBranch(actor)}`);
+  if (branch.ok) return ok({ commit: branch.value });
+  return branch.error.reason === 'unknown-revision' ? ok({ commit: accepted.sha }) : branch;
 }
 
 /** Where the installation's person works in the vault: their actor worktree, which lives under the state directory unless the vault configures another. */

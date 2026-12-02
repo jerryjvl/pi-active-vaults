@@ -64,7 +64,7 @@ who may run a command, what its output means, or who does the next step.
 | Command | Does |
 |---|---|
 | `vault search <query>` | Search registered vaults (`--vault`, `--scope <glob>`) |
-| `vault read <path>` | Print a document, with freshness against the accepted `main` |
+| `vault read <path> [--actor <name>]` | Print a document, with freshness against the accepted `main`; with `--actor`, as it is in that actor's worktree instead — the copy its changes apply to, with anything not yet merged |
 | `vault contract <path>` | Effective contract for a path, with the origin of each key |
 | `vault history [path] [--limit <n>] [--at <commit>]` | The commits on the accepted `main` that changed a document (or any), newest first, following renames: commit, date, actor and message (`--limit`, default 10, at most 50). With `--at`, the document as it was at that commit, which must be one of them |
 | `vault diff [path] [--from <commit>] [--to <commit>]` | What changed, as a unified diff: by default from the accepted `main` to the current actor's worktree, its draft included; `--from` and `--to` take commits from `history` instead. Long diffs are cut, with a note saying so |
